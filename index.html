@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRC-8 core dashboard</title>
+<meta name="claude:search" content="CRC-8 Otway core pieces 1503.9 m and 1509.9 m: all micro-CT scans and rescans, interactive 3D, GeoDict porosity/permeability, Paaratte reference lab data">
+<style>
+:root{--bg:#fff;--panel:#f7f6f3;--ink:#10131a;--mute:#5b6270;--line:#e2e0da;--acc:#c1121f;--acc2:#0b4f8a;--good:#2e7d32;--warn:#b26a00;--bad:#c1121f;--chip:#efede8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1217;--panel:#161a21;--ink:#e8e6e1;--mute:#9aa1ad;--line:#2a2f38;--acc:#ff5a64;--acc2:#6fb2ff;--chip:#1e232b;--good:#66bb6a;--warn:#ffb74d;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Literata",Georgia,"Times New Roman",serif}
+header{display:flex;align-items:baseline;gap:16px;padding:14px 20px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+header h1{margin:0;font-size:22px;font-weight:600}
+header .sub{color:var(--mute);font-size:13px}
+.tabs{margin-left:auto;display:flex;gap:6px}
+.tabs button,.tog button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:4px 10px;border-radius:14px;cursor:pointer}
+.tabs button.on,.tog button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wrap{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 60px)}
+nav{border-right:1px solid var(--line);overflow:auto;max-height:calc(100vh - 60px);position:sticky;top:0;padding:8px 0}
+nav .grp{padding:10px 14px 4px;font-size:13px} nav .grp select{font:inherit;font-size:13px;margin-left:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:2px 4px}
+nav .well{font-size:12px;color:var(--mute);padding:10px 14px 2px;text-transform:uppercase;letter-spacing:.04em}
+nav a{display:flex;gap:8px;align-items:center;padding:3px 14px;color:var(--ink);text-decoration:none;font-size:14px;cursor:pointer}
+nav a:hover{background:var(--panel)} nav a.on{background:var(--ink);color:var(--bg)}
+nav a .d{color:var(--mute);font-size:12px;margin-left:auto} nav a.on .d{color:var(--bg)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+main{padding:16px 22px 60px;max-width:1500px}
+.top{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin-bottom:6px}
+.top h2{margin:0;font-size:28px;font-weight:600}
+.top .meta{color:var(--mute)}
+.kpis{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 12px;min-width:120px}
+.kpi b{display:block;font-size:19px} .kpi span{font-size:12px;color:var(--mute)}
+.tog{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:3;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:14px}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+section.card h3{margin:0 0 8px;font-size:16px;font-weight:600;border-bottom:1px solid var(--line);padding-bottom:4px;display:flex;gap:8px;align-items:baseline}
+section.card h3 small{color:var(--mute);font-weight:400;font-size:12px}
+section.wide{grid-column:1/-1}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumbs figure{margin:0;width:calc(33.3% - 6px);cursor:zoom-in}
+.thumbs img,.thumbs video{width:100%;border-radius:4px;border:1px solid var(--line);background:#000;display:block}
+.thumbs figcaption{font-size:11px;color:var(--mute);word-break:break-all}
+img.big{width:100%;border-radius:4px;border:1px solid var(--line);cursor:zoom-in}
+ul{margin:4px 0;padding-left:18px} li{margin:2px 0}
+.mute{color:var(--mute)} .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--chip);border:1px solid var(--line);margin-right:4px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+th{font-weight:600;background:var(--chip);position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.xrfbar{display:grid;grid-template-columns:70px 1fr 70px;gap:6px;align-items:center;font-size:13px;margin:2px 0}
+.xrfbar .b{height:12px;background:var(--chip);border-radius:3px;position:relative;overflow:hidden}
+.xrfbar .b i{position:absolute;left:0;top:0;bottom:0;background:var(--acc2)}
+.xrfbar .b u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--acc)}
+.next{border-left:4px solid var(--acc);background:var(--panel);padding:10px 14px;border-radius:0 8px 8px 0;margin-bottom:14px}
+.next h3{margin:0 0 4px;font-size:16px}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+#lb img,#lb video{max-width:96vw;max-height:94vh}
+svg text{fill:var(--ink);font-size:11px;font-family:inherit}
+.ok{color:var(--good)} .wn{color:var(--warn)} .bd{color:var(--bad)}
+.hidden{display:none!important}
+#all,#off{display:none} #all.on,#off.on{display:block}
+.othumbs figure{width:180px!important} .othumbs img{height:130px;object-fit:cover}
+#off h3{margin:18px 0 4px;scroll-margin-top:60px} #off h3.hl{color:var(--acc)} .src{font-size:11px;padding:1px 6px;border-radius:8px;background:var(--chip);border:1px solid var(--line);white-space:nowrap}
+.osum{border-left:4px solid var(--acc);background:var(--panel);padding:8px 12px;border-radius:0 8px 8px 0;margin:6px 0 10px;font-size:13px} .osum ul{margin:4px 0;padding-left:18px} .osum li{margin:3px 0} .osum .take{margin:0 0 4px;font-weight:500} .xrdt td,.xrdt th{padding:2px 6px}
+.scanbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px;font-size:13px} .scanbar button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:2px 8px;border-radius:12px;cursor:pointer} .scanbar button.on{background:var(--acc);color:#fff;border-color:var(--acc)} .scanbar small{opacity:.75} .scancard{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:0 0 10px;font-size:13px} tr.hlrow td{background:var(--chip);font-weight:600}
+.filt{margin:8px 0}
+.filt input{font:inherit;padding:4px 8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;width:260px}
+@media (max-width:800px){.wrap{grid-template-columns:1fr}nav{max-height:none;position:static;display:flex;flex-wrap:wrap}nav .well{width:100%}.grid{grid-template-columns:1fr}.thumbs figure{width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <h1>CRC-8 core dashboard</h1>
+ <span class="sub">CO2CRC Otway CRC-8, Paaratte Fm · pieces 1503.9 m and 1509.9 m · every scan and rescan (S1, S2, chip 3, 3 µm rescans) with µCT, 3D and GeoDict results · updated 18 Dec 2026</span>
+ <div class="tabs"><button id="tv" class="on">Per vial</button><button id="ta">All results</button><button id="to">Offset formation data</button></div>
+</header>
+<div class="wrap" id="pv">
+ <nav id="nav"></nav>
+ <main id="main"></main>
+</div>
+<div id="all"><main>
+ <h2 style="margin:0 0 6px">All chip results (Runs 1–8)</h2>
+ <p class="mute">Every scanned chip with porosity, permeability and core reference. Click a row to open that vial.</p>
+ <div class="filt"><input id="q" placeholder="Filter (e.g. V11, Run8, 35/8-6, Yes)"></div>
+ <div id="tbl"></div>
+</main></div>
+<div id="off"><main>
+ <h2 style="margin:0 0 6px">Offset & analogue formation data</h2>
+ <p class="mute">SEM, thin sections, XRD, MICP, CT, point counts and published studies for each formation, from nearby wells and the literature. Use it where a vial has no petrography of its own. PDFs open in two companion pages: <a href="https://claude.ai/artifact/7SEteUqKx5kmjRE9iAT4gE" target="_blank">report extracts &amp; papers ↗</a> and <a href="https://claude.ai/artifact/XQqayjWr16ZUE6j6WE1juC" target="_blank">full core reports ↗</a>. Micrographs open here (click to enlarge).</p>
+ <div class="filt"><input id="oq" placeholder="Filter (e.g. SEM, XRD, 35/8-6, calcite)"></div>
+ <div id="otbl"></div>
+</main></div>
+<div id="lb"></div>
+<script src="data.js"></script>
+<script src="wells.js"></script>
+<script src="next.js"></script>
+<script src="offset.js"></script>
+<script src="offset_files.js"></script>
+<script>fetch("plugs.json").then(r=>r.json()).then(j=>{window.PLUGS=j;const b=document.getElementById("cmpbox");if(b&&window.CURV)b.outerHTML=cmpPlugs(window.CURV)}).catch(()=>{})</script>
+<script>
+const D=window.DATA, W=window.WELLS, NX=window.NEXT;
+const alias={"16/1-11":"16/1-11T","34/6-3S":"34/6-3S"};
+const LOGC={GR:{n:"GR",u:"API",lo:0,hi:150,c:"#2e7d32"},DEN:{n:"Density",u:"g/cm³",lo:1.95,hi:2.95,c:"#c1121f"},NEU:{n:"Neutron",u:"v/v",lo:0.45,hi:-0.15,c:"#0b4f8a"},DT:{n:"Sonic",u:"µs/ft",lo:140,hi:40,c:"#7b1fa2"},RT:{n:"Deep res.",u:"ohm·m",lo:0.2,hi:2000,log:true,c:"#111"},PEF:{n:"PEF",u:"b/e",lo:0,hi:10,c:"#b26a00"},PHI:{n:"ML porosity",u:"v/v",lo:0.4,hi:0,c:"#0b4f8a"},SW:{n:"ML Sw",u:"v/v",lo:1,hi:0,c:"#00838f"}};
+const SECS=[["photo","Cuttings photo"],["page","Vial page"],["ct","µCT slices"],["vol","Interactive 3D"],["cmp","Offset same formation"],["d3","3D renders & videos"],["xrf","XRF"],["desc","Description"],["fm","Formation"],["cem","Cementation"],["mud","Mud"],["petro","SEM / TS / XRD"],["logs","Logs"],["res","Results"]];
+let on=new Set(SECS.map(s=>s[0]));
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num=x=>{const v=parseFloat(x);return isNaN(v)?null:v};
+function classCol(c){return {sand:"#d4a017",shale:"#5b6270",mixed:"#8d6e63",mud:"#6d4c41",clay:"#7e57c2",lime:"#26a69a","core pieces":"#0b4f8a"}[c]||"#999"}
+function bestRes(v){let b=null;for(const r of v.res||[]){const p=num(r.cube_phi);if(p!=null&&p>0&&(!b||p>num(b.cube_phi)))b=r}return b}
+function status(v){
+ if(!v.core) return ["—","mute"];
+ const b=bestRes(v); if(!b) return ["No usable chip yet","bd"];
+ const d=Math.abs(num(b.cube_phi)-v.core[0]);
+ return d<=3?["Close to core","ok"]:d<=8?["Needs more processing","wn"]:["Far from core","bd"];
+}
+function autoNext(v){
+ const w=W[v.wkey]||{}; const out=[];const b=bestRes(v);
+ if(v.core){
+  if(!b) out.push("No chip with resolved porosity yet: rescan a full cup and pick granular chips under the microscope.");
+  else{const d=num(b.cube_phi)-v.core[0];
+   if(Math.abs(d)<=3) out.push(`Best cube (${b.chip}) is within 3 % of core porosity; run Pc/MICP and elastic moduli on it.`);
+   else if(d<0) out.push(`Best cube porosity is ${Math.abs(d).toFixed(1)} % below core: try alternative thresholds / partial-porosity segmentation, a finer voxel (1–1.5 µm), or SEM to see sub-resolution pores.`);
+   else out.push(`Best cube porosity is ${d.toFixed(1)} % above core: check for cracks, loose-grain packing or mud cake; compare with crack-free sub-cube.`);}
+  if(v.core[0]<6) out.push("Core plug is tight (cemented bed?). Confirm with XRF Ca and logs; a thin section would show the cement.");
+ }
+ if(/OBM/.test(w.mudtype||"")) out.push("Oil/pseudo-oil mud: clean chips (solvent) before rescanning; check barite coatings (XRF Ba).");
+ if(v.plugdist && parseFloat(v.plugdist)>=5) out.push(`Nearest core plug is ${v.plugdist} away, so the core match is weak; lean on logs at depth.`);
+ return out;
+}
+let VOLS=null,VKEYS=new Set();
+function volVial(k,x){if(k.startsWith('CRC-8'))return 'CRC8-'+(k.includes('1509')?'1509':'1503');const r=k.match(/_V(\d{1,2})_/);return x.vial||(r?'V'+String(r[1]).padStart(2,'0'):'')}
+function scanTag(c){c=String(c);let m=c.match(/CRC-8_(\d{4})_(S2_r2|S2 rescan|chip3|S\d)/);if(m)return m[1]+'_'+(m[2]==='S2_r2'||m[2]==='S2 rescan'?'rescan':m[2]);m=c.match(/V0?(\d{1,2})_S(\d)/);return m?'V'+m[1]+'_S'+m[2]:null}
+function imgTag(f){let m=f.match(/CRC-?8_(\d{4})_(S2_rescan|chip3|S\d)/);if(m)return m[1]+'_'+(m[2]==='S2_rescan'?'rescan':m[2]);m=f.match(/V0?(\d{1,2})_S(\d)/);return m?'V'+m[1]+'_S'+m[2]:null}
+function volKey(c){for(const k of VKEYS)if(scanTag(k)===scanTag(c)&&k.startsWith(String(c).split(' ')[0].replace(/_r2$/,'')))return k;return null}
+fetch('vol/meta.json').then(r=>r.ok?r.json():{}).then(m=>{VKEYS=new Set(Object.keys(m));{const sw=document.getElementById('scanwrap'),v0=D.vials.find(x=>x.id===location.hash.slice(1));if(sw&&v0)sw.innerHTML=scanBar(v0)}VOLS=new Set(Object.entries(m).map(([k,x])=>volVial(k,x)));const b=document.getElementById('volbox');const id=location.hash.slice(1);if(b){const v=D.vials.find(x=>x.id===id);if(v)b.innerHTML=volHtml(v)}}).catch(()=>{VOLS=new Set()});
+function volHtml(v,chip){if(VOLS===null)return '<p class="mute">Loading…</p>';if(!VOLS.has(v.id))return '<p class="mute">3D volume for this vial is being exported from the workstation. It will appear here when ready.</p>';
+ const k=chip?volKey(chip):null;const note=chip&&!k?`<p class="mute" style="margin:0 0 6px">No 3D volume exported yet for <b>${esc(chip)}</b>; showing the scans that have one.</p>`:'';
+ return note+`<iframe src="viewer.html?vial=${v.id}${k?'&chip='+encodeURIComponent(k):''}" style="width:100%;height:680px;border:0;border-radius:6px;background:#120c16" loading="lazy" allowfullscreen></iframe><p class="mute" style="font-size:12px;margin:4px 0 0"><a href="viewer.html?vial=${v.id}" target="_blank">Open full screen</a></p>`}
+// ---------- nav ----------
+
+const FMN=["Sognefjord Fm","Intra Heather Fm Ss (Oxfordian)","Intra Draupne Fm Ss","Cook Fm","Sleipner Fm","Skagerrak Fm","Paaratte Fm"];
+function fmIdx(v){return OFFW[v.wkey]}
+function fmName(v){const i=fmIdx(v);return i==null?'':FMN[i]}
+function wkeyDir(k){return {"31/2-5":"31_2-5","35/9-8":"35_9-8","35/8-6A":"35_8-6_A","35/11-20A":"35_11-20_A","34/7-21":"34_7-21","34/7-23S":"34_7-23_S","34/7-25S":"34_7-25_S","34/6-3S":"34_6-3_S","16/1-11":"16_1-11","16/1-18":"16_1-18"}[k]}
+const pct=(a,q)=>{const s=[...a].sort((x,y)=>x-y);if(!s.length)return null;const i=(s.length-1)*q,l=Math.floor(i);return s[l]+(s[Math.min(l+1,s.length-1)]-s[l])*(i-l)};
+const f1=x=>x==null?'—':(x>=100?Math.round(x):x>=10?x.toFixed(1):x.toFixed(2));
+function cmpPlugs(v){const P=window.PLUGS,F=window.OFFILES||{},i=fmIdx(v);if(!P)return '<div id="cmpbox" class="mute">Loading plug data…</div>';
+ let rows='',near='';const me=wkeyDir(v.wkey);
+ for(const [w,e] of Object.entries(F)){if(e.fm!==i||!P[w]||!P[w].length)continue;const r=P[w];const ph=r.map(x=>x[1]).filter(x=>x!=null&&x>0),k=r.map(x=>x[2]).filter(x=>x!=null&&x>0);
+  rows+=`<tr><td>${esc(w.replace(/_/g,' '))}${w===me?' <b>(this well)</b>':''}</td><td class="n">${r.length}</td><td class="n">${f1(pct(ph,.1))} / <b>${f1(pct(ph,.5))}</b> / ${f1(pct(ph,.9))}</td><td class="n">${f1(pct(k,.1))} / <b>${f1(pct(k,.5))}</b> / ${f1(pct(k,.9))}</td></tr>`;
+  if(w===me){const nn=r.filter(x=>Math.abs(x[0]-v.depth)<=3).slice(0,8);if(nn.length)near=`<p style="margin:8px 0 2px;font-size:13px"><b>Plugs within ±3 m of ${v.depth} m</b></p><table><tr><th>Depth</th><th class="n">φ %</th><th class="n">k mD</th><th>Lithology</th></tr>${nn.map(x=>`<tr><td>${x[0]}</td><td class="n">${f1(x[1])}</td><td class="n">${f1(x[2])}</td><td style="font-size:12px">${esc(x[3])}</td></tr>`).join('')}</table>`}}
+ const chip=bestRes(v);
+ return `<div id="cmpbox">${rows?`<table><tr><th>Offset well (core plugs)</th><th class="n">n</th><th class="n">φ % P10 / P50 / P90</th><th class="n">k mD P10 / P50 / P90</th></tr>${rows}${chip?`<tr style="background:var(--chip)"><td><b>This vial, best cube (${esc(chip.chip)})</b></td><td></td><td class="n"><b>${esc(chip.cube_phi)}</b></td><td class="n"><b>${esc(chip.k||'—')}</b></td></tr>`:''}</table>`:'<p class="mute">No core-plug tables for this formation in our Oak set.</p>'}${near}</div>`}
+const MCOL={Qz:['Quartz','#e8d9a8'],Kfs:['K-feldspar','#e7a3a3'],Pl:['Plagioclase','#c98bb9'],Kao:['Kaolinite','#9fd3e6'],Ill:['Illite+mica (+I/S)','#6aa0d8'],Chl:['Chlorite','#7cc48a'],Carb:['Carbonate','#f0b35a'],Oth:['Pyrite/other','#999']};
+function xrdBar(m){return `<div style="display:flex;height:14px;border-radius:3px;overflow:hidden;border:1px solid var(--line);min-width:180px">${Object.entries(MCOL).map(([k,[n,c]])=>m[k]>0.4?`<span title="${n} ${m[k]} %" style="width:${m[k]}%;background:${c}"></span>`:'').join('')}</div>`}
+function sumHtml(i,compact){const S=(window.OFFSUM||{})[i];if(!S)return'';const L=x=>x?`<a href="${x.startsWith('X:')?LIBX+'#'+encodeURIComponent(x.slice(2)):x}" target="_blank" rel="noopener">source ↗</a>`:'';
+ let h=`<div class="osum"><p style="margin:0 0 6px"><b>Findings summary</b> <span class="mute" style="font-size:12px">(from the offset reports and papers)</span></p><p class="take">${esc(S.take)}</p>`;
+ h+=`<ul>${S.b.map(b=>`<li><b>${esc(b[0])}.</b> ${compact&&b[1].length>260?esc(b[1].slice(0,260))+'…':esc(b[1])} ${L(b[2])}</li>`).join('')}</ul>`;
+ if(S.xrd){h+=`<p style="margin:8px 0 2px;font-size:13px"><b>XRD whole-rock averages (wt %)</b></p><table class="xrdt"><tr><th>Well</th><th>Group</th><th class="n">n</th><th>Composition</th><th class="n">Qz</th><th class="n">Kfs</th><th class="n">Pl</th><th class="n">Kaol</th><th class="n">Ill+mica</th><th class="n">Chl</th><th class="n">Carb</th></tr>${S.xrd.map(([w,x])=>`<tr><td>${esc(w)}</td><td style="font-size:12px">${esc(x.lab)}<br><span class="mute">${esc(x.dr)}</span></td><td class="n">${x.n}</td><td>${xrdBar(x.m)}</td>${['Qz','Kfs','Pl','Kao','Ill','Chl','Carb'].map(k=>`<td class="n">${x.m[k].toFixed(1)}</td>`).join('')}</tr>`).join('')}</table>
+ <div style="font-size:11px;margin-top:3px">${Object.values(MCOL).map(([n,c])=>`<span style="white-space:nowrap;margin-right:8px"><span style="display:inline-block;width:10px;height:10px;background:${c};border:1px solid var(--line);vertical-align:-1px"></span> ${n}</span>`).join('')}</div>`}
+ if(S.micp)h+=`<p style="margin:8px 0 2px;font-size:13px"><b>MICP pore throats</b></p><table><tr><th>Depth m</th><th class="n">He φ %</th><th class="n">MICP k mD</th><th class="n">r35 µm</th><th class="n">r50 µm</th></tr>${S.micp.map(x=>`<tr><td>${x.d}</td><td class="n">${x.phi}</td><td class="n">${x.k.toFixed(1)}</td><td class="n">${x.r35}</td><td class="n">${x.r50}</td></tr>`).join('')}</table><p class="mute" style="font-size:11px;margin:2px 0 0">The 5 µm µCT voxel resolves throats of roughly 5–10 µm radius and above.</p>`;
+ return h+'</div>'}
+function cmpHtml(v){window.CURV=v;const i=fmIdx(v);if(i==null)return '<p class="mute">No formation mapping for this vial.</p>';
+ const F=window.OFFILES||{},me=wkeyDir(v.wkey);let g=[],docs=[];
+ for(const [w,e] of Object.entries(F)){if(e.fm!==i)continue;
+  for(const x of e.gal){const m=x[2].match(/(\d{3,4}\.\d+) m/);g.push({x,w,d:m?+m[1]:null,same:w===me})}
+  for(const d of e.docs)if(/XRD|MICP|MINERALOGY|CT SCANS|CT_SCANS|POINT|PETROGRAPHY|THIN|SEM/i.test(d[1]))docs.push([w,d])}
+ g.sort((a,b)=>(b.same-a.same)||((a.d==null)-(b.d==null))||(a.same&&b.same?Math.abs(a.d-v.depth)-Math.abs(b.d-v.depth):0));
+ // keep variety: at most 2 per depth
+ const seen={},pick=[];for(const o of g){const k=o.w+o.d;seen[k]=(seen[k]||0)+1;if(seen[k]<=2)pick.push(o);if(pick.length>=8)break}
+ const ct=(v.ct||[]).filter(f=>/seg|raw|XY|p1|cube/i.test(f)).slice(0,2);const ct2=ct.length?ct:(v.ct||[]).slice(0,2);
+ const lit=(OFFSET[i]||{items:[]}).items.filter(r=>r[0]!=='Oak').slice(0,4);
+ return `<div style="display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:14px">
+ <div><p style="margin:0 0 4px;font-size:13px"><b>This vial: µCT</b> <span class="mute">(${v.id}, ${v.depth} m)</span></p>${ct2.length?`<div class="thumbs">${ct2.map(f=>`<figure data-big="img/${f}" style="width:100%"><img loading="lazy" src="img/${f}"><figcaption>${esc(f)}</figcaption></figure>`).join('')}</div>`:'<p class="mute">No µCT slices yet.</p>'}
+  <p style="font-size:12px;margin:6px 0 0"><a onclick="document.querySelector('[data-s=vol]').scrollIntoView({behavior:'smooth'})" style="cursor:pointer">Open the 3D viewer ↑</a></p></div>
+ <div>${sumHtml(i,true)}<p style="margin:10px 0 4px;font-size:13px"><b>Offset SEM / thin sections</b> <span class="mute">${pick.length?'(same well first, nearest depth)':''}</span></p>
+  ${pick.length?`<div class="thumbs othumbs">${pick.map(o=>`<figure data-big="${o.x[0]}"><img loading="lazy" src="${o.x[1]}"><figcaption style="font-size:11px">${esc(o.w.replace(/_/g,' '))} · ${esc(o.x[2].slice(0,90))}</figcaption></figure>`).join('')}</div>`:'<p class="mute">No offset micrographs on Oak for this formation. See literature below.</p>'}
+  ${cmpPlugs(v)}
+  ${docs.length?`<p style="margin:8px 0 2px;font-size:13px"><b>XRD / MICP / CT / petrography pages</b></p><ul style="margin:0;padding-left:18px;font-size:13px">${docs.slice(0,10).map(([w,d])=>`<li><a href="${flink([0,0,0,d[0]])}" target="_blank" rel="noopener">${esc(w.replace(/_/g,' '))}: ${esc(d[1].replace(/_/g,' '))}</a> <span class="mute">${esc(d[3].slice(0,80))}</span></li>`).join('')}</ul>`:''}
+  ${lit.length?`<p style="margin:8px 0 2px;font-size:13px"><b>Literature / analogues</b></p><ul style="margin:0;padding-left:18px;font-size:13px">${lit.map(r=>`<li>${esc(r[1])}: ${esc(r[3].slice(0,160))} ${/^https?:/.test(r[4])?`<a href="${r[4]}" target="_blank" rel="noopener">↗</a>`:''}</li>`).join('')}</ul>`:''}
+  <p style="font-size:12px;margin:8px 0 0"><a style="cursor:pointer" onclick="tab('o',${i})">All offset data for this formation →</a></p></div></div>`}
+
+let GRP='well';try{GRP=localStorage.getItem('grp')||'well'}catch(_){}
+function grpKey(v){if(GRP==='fm')return fmName(v)||'Other';if(GRP==='lith')return (v.photo_class||'unknown').replace(/^./,c=>c.toUpperCase());
+ if(GRP==='depth'){const b=Math.floor(v.depth/500)*500;return `${b}–${b+500} m`}if(GRP==='status')return status(v)[0];return v.wkey}
+function buildNav(){
+ const nav=document.getElementById('nav');
+ let h=`<div class="grp"><label>Group by <select id="grpSel">${[['well','Well'],['fm','Formation'],['lith','Lithology (photo)'],['depth','Depth (500 m)'],['status','Match to core']].map(([k,n])=>`<option value="${k}"${k===GRP?' selected':''}>${n}</option>`).join('')}</select></label></div>`;
+ const groups=new Map();for(const v of D.vials){const k=grpKey(v);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(v)}
+ let keys=[...groups.keys()];if(GRP==='depth')keys.sort((a,b)=>parseInt(a)-parseInt(b));else if(GRP!=='well')keys.sort();
+ for(const k of keys){const L=groups.get(k);if(GRP!=='well')L.sort((a,b)=>a.depth-b.depth);
+  h+=`<div class="well">${esc(k)} <span style="text-transform:none">(${L.length})</span></div>`;
+  for(const v of L){const st=status(v);h+=`<a data-v="${v.id}"><span class="dot" style="background:${classCol(v.photo_class)}" title="${esc(v.photo_class)}"></span>${v.id}${GRP!=='well'?`<span class="mute" style="font-size:11px">${esc(v.wkey)}</span>`:''}<span class="d ${st[1]}">${v.depth} m</span></a>`}}
+ nav.innerHTML=h;
+ nav.querySelectorAll('a').forEach(a=>a.onclick=()=>show(a.dataset.v));
+ document.getElementById('grpSel').onchange=e=>{GRP=e.target.value;try{localStorage.setItem('grp',GRP)}catch(_){};buildNav();const id=location.hash.slice(1);document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===id))};
+}
+function thumbs(list,dir){
+ if(!list||!list.length) return '<p class="mute">None for this vial yet.</p>';
+ return '<div class="thumbs">'+list.map(f=>{
+  if(/\.mp4$/.test(f)) return `<figure><video src="vid/${encodeURI(f)}" controls muted loop playsinline preload="metadata"></video><figcaption>${esc(f)}</figcaption></figure>`;
+  return `<figure data-big="${dir}/${encodeURI(f)}"><img loading="lazy" src="${dir}/${encodeURI(f)}" alt="${esc(f)}"><figcaption>${esc(f)}</figcaption></figure>`}).join('')+'</div>';
+}
+function xrfHtml(v){
+ if(!v.xrf) return '<p class="mute">No XRF for this sample.</p>';
+ const keys=["SiO2","Al2O3","CaO","Fe2O3","K2O","MgO","TiO2"],ppm=["Ba","S","Sr","Zr","Mn","Rb","Cl"];
+ const same=D.vials.filter(o=>o.wkey===v.wkey&&o.xrf);
+ const mean=k=>same.reduce((a,o)=>a+(o.xrf[k]||0),0)/same.length;
+ const mx=k=>Math.max(...D.vials.filter(o=>o.xrf).map(o=>o.xrf[k]||0))||1;
+ const row=(k,u)=>{const x=v.xrf[k];if(x==null)return"";const m=mx(k);return `<div class="xrfbar"><span>${k}</span><div class="b" title="red tick = well average"><i style="width:${(x/m*100).toFixed(1)}%"></i><u style="left:${(mean(k)/m*100).toFixed(1)}%"></u></div><span class="n">${x.toFixed(k.length>3?2:0)} ${u}</span></div>`};
+ let notes=[];
+ if(v.xrf.CaO>8) notes.push("High CaO: calcite cement, marl or shell debris.");
+ if(v.xrf.Ba>20000) notes.push("Very high Ba: barite from the mud coating the cuttings.");
+ if(v.xrf.S>20000) notes.push("High S: barite (BaSO₄) or pyrite.");
+ if(v.xrf.SiO2>75) notes.push("SiO₂-rich: clean quartz sand.");
+ if(v.xrf.Al2O3>14) notes.push("High Al₂O₃: clay-rich (shale or argillaceous sand).");
+ return `<p class="mute" style="margin:0 0 6px">NOROG cuttings XRF at ${v.xrf.xd} m (${v.xrf.n3} samples averaged). Bars scaled to the max over all vials; red tick = average for this well.</p>`+keys.map(k=>row(k,"%")).join('')+ppm.map(k=>row(k,"ppm")).join('')+(notes.length?'<ul>'+notes.map(n=>`<li>${n}</li>`).join('')+'</ul>':'');
+}
+function logsHtml(v){
+ const w=W[v.wkey]; const k=w&&w.logkey; const L=k&&D.logs[k];
+ if(!L) return `<p class="mute">${esc(w?w.logs:"No logs.")}</p>`;
+ const curves=Object.keys(L.c).filter(c=>L.c[c].some(x=>x!=null));
+ const n=L.c[curves[0]].length, top=L.top, bot=top+n-1;
+ const H=420, tw=92, pad=46, Wd=pad+curves.length*(tw+8);
+ const y=d=>10+(d-top)/(bot-top)*(H-20);
+ let s=`<svg viewBox="0 0 ${Wd} ${H+30}" width="100%" style="max-width:${Wd*1.25}px">`;
+ for(let d=Math.ceil(top/10)*10;d<=bot;d+=10) s+=`<text x="2" y="${y(d)+4}">${d}</text><line x1="${pad-4}" x2="${Wd}" y1="${y(d)}" y2="${y(d)}" stroke="var(--line)"/>`;
+ // other vials of this well
+ for(const o of D.vials.filter(o=>o.wkey===v.wkey)) if(o.depth>=top&&o.depth<=bot) s+=`<line x1="${pad}" x2="${Wd}" y1="${y(o.depth)}" y2="${y(o.depth)}" stroke="${o.id===v.id?'var(--acc)':'var(--mute)'}" stroke-width="${o.id===v.id?2.5:0.6}" stroke-dasharray="${o.id===v.id?'':'3 3'}"/><text x="${Wd-2}" text-anchor="end" y="${y(o.depth)-2}" style="font-size:9px">${o.id}</text>`;
+ curves.forEach((c,i)=>{
+  const m=LOGC[c]||{n:c,u:"",lo:0,hi:1,c:"#555"};const x0=pad+i*(tw+8);
+  const sx=val=>{let a,b,t;if(m.log){a=Math.log10(m.lo);b=Math.log10(m.hi);t=(Math.log10(Math.max(val,m.lo))-a)/(b-a)}else t=(val-m.lo)/(m.hi-m.lo);return x0+Math.min(1,Math.max(0,t))*tw};
+  s+=`<rect x="${x0}" y="10" width="${tw}" height="${H-20}" fill="none" stroke="var(--line)"/>`;
+  let p="";L.c[c].forEach((val,j)=>{if(val==null){p+=" ";return}const d=top+j;p+=(p.endsWith(" ")||!p?"M":"L")+sx(val).toFixed(1)+","+y(d).toFixed(1)});
+  s+=`<path d="${p.replace(/ +/g,' ').trim()}" fill="none" stroke="${m.c}" stroke-width="1.4"/>`;
+  s+=`<text x="${x0+tw/2}" y="${H+6}" text-anchor="middle" style="font-weight:600">${m.n}</text><text x="${x0+tw/2}" y="${H+19}" text-anchor="middle" style="font-size:9px">${m.lo}–${m.hi} ${m.u}</text>`;
+ });
+ s+='</svg>';
+ const j=Math.round(v.depth-top);
+ const at=curves.map(c=>{const val=L.c[c][j];const m=LOGC[c]||{n:c,u:""};return val==null?"":`<span class="tag">${m.n}: <b>${val}</b> ${m.u}</span>`}).join('');
+ return `<p style="margin:0 0 6px">At ${v.depth} m: ${at||'<span class="mute">no log values at this depth</span>'}</p>`+s+`<p class="mute" style="font-size:12px">Red line = this vial; dashed = other vials in the well. 1 m averages. Source: ${esc(w.logs)}</p>`;
+}
+let SCAN=null;
+function scansOf(v){const seen=new Set(),out=[];for(const r of v.res||[]){const t=scanTag(r.chip)||r.chip;if(seen.has(t+'|'+r.run))continue;seen.add(t+'|'+r.run);out.push(r)}return out}
+function scanBar(v){const rs=scansOf(v);if(!rs.length)return'';
+ return `<div class="scanbar"><b style="margin-right:6px">Scans of this sample (${rs.length}):</b><button data-scan="" class="${SCAN===null?'on':''}">All</button>${rs.map((r,i)=>{const t=scanTag(r.chip);const has3=VKEYS.size&&volKey(r.chip);return `<button data-scan="${i}" class="${SCAN===i?'on':''}" title="${esc(r.run)} · ${esc(r.vox)} µm">${esc(String(r.chip).replace(/^\d+_\d+-\d+(_[AS])?_/,'').replace('CRC-8_',''))} <small>${esc(String(r.run).replace(/ \(.*/,''))}${r.vox?' · '+esc(r.vox)+' µm':''}</small>${has3?' <span title="3D volume available">◆</span>':''}</button>`}).join('')}</div>
+ ${SCAN!==null&&rs[SCAN]?scanCard(v,rs[SCAN]):''}`}
+function scanCard(v,r){const imgs=(v.ct||[]).concat(v.d3||[]).filter(f=>imgTag(f)===scanTag(r.chip));
+ return `<div class="scancard"><b>${esc(r.chip)}</b> · ${esc(r.run)} · voxel ${esc(r.vox||'—')} µm · chip φ <b>${esc(r.chip_phi||'—')} %</b> · cube φ <b>${esc(r.cube_phi||'—')} %</b> (${esc(r.cube_mm||'—')} mm) · connected ${esc(r.conn||'—')}${r.k?` · k <b>${esc(r.k)} mD</b>`:''}${r.note||r.advice?`<br><span class="mute">${esc([r.note,r.advice].filter(Boolean).join(' · '))}</span>`:''}<br><span class="mute">${imgs.length} slice image(s) for this scan · 3D: ${volKey(r.chip)?'available below':'not exported yet'}</span></div>`}
+function pickScan(v,i){SCAN=i;const rs=scansOf(v),r=i===null?null:rs[i];
+ document.getElementById('scanwrap').innerHTML=scanBar(v);
+ const ct=document.querySelector('[data-s=ct] .ctbody');if(ct){const L=r?(v.ct||[]).filter(f=>imgTag(f)===scanTag(r.chip)):v.ct;ct.innerHTML=r&&!L.length?'<p class="mute">No slice images exported for this scan yet. All images for the sample:</p>'+thumbs(v.ct,'img'):thumbs(L,'img')}
+ const b=document.getElementById('volbox');if(b)b.innerHTML=volHtml(v,r?r.chip:null);
+ document.querySelectorAll('[data-s=res] tr[data-chip]').forEach(tr=>tr.classList.toggle('hlrow',!!r&&tr.dataset.chip===r.chip+'|'+r.run))}
+function resHtml(v){
+ const rs=v.res||[];
+ let h=v.core?`<p style="margin:0 0 6px">Core plug: <b>${v.core[0]} %</b> / <b>${v.core[1]} mD</b>${v.plugdist?` (nearest plug ${v.plugdist} away)`:''}</p>`:'';
+ if(!rs.length) return h+'<p class="mute">No tabulated GeoDict results yet. For V44–V50 the numbers are drawn on the slice images (µCT panel).</p>';
+ return h+'<div style="overflow:auto"><table><tr><th>Chip</th><th>Run</th><th class="n">Voxel µm</th><th class="n">Chip φ %</th><th class="n">Cube φ %</th><th class="n">Cube mm</th><th>Conn.</th><th class="n">k mD</th><th>Crack-free</th><th>Note / advice</th></tr>'+
+ rs.map(r=>`<tr data-chip="${esc(r.chip+'|'+r.run)}"><td>${esc(r.chip)}</td><td>${r.run}</td><td class="n">${esc(r.vox)}</td><td class="n">${esc(r.chip_phi)}</td><td class="n"><b>${esc(r.cube_phi)}</b></td><td class="n">${esc(r.cube_mm)}</td><td>${esc(r.conn)}</td><td class="n">${esc(r.k)}</td><td>${esc(r.kfree)}</td><td>${esc([r.note,r.advice].filter(Boolean).join(' · '))}</td></tr>`).join('')+'</table></div>';
+}
+function show(id){
+ const v=D.vials.find(x=>x.id===id); if(!v) return;
+ SCAN=null; location.hash=id;
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===id));
+ const w=W[v.wkey]||{}; const md=D.mud_desc[alias[v.wkey]||v.wkey]; const st=status(v); const b=bestRes(v);
+ const nx=[...(NX[id]?[NX[id]]:[]),...autoNext(v)];
+ let h=`<div class="top"><h2>${v.id} · ${esc(w.name||v.well)} · ${v.depth} m</h2><span class="meta">${esc(w.fm||'')}</span></div>
+ <div class="kpis">
+  <div class="kpi"><b>${v.core?v.core[0]+' %':'—'}</b><span>Core φ</span></div>
+  <div class="kpi"><b>${v.core?v.core[1]+' mD':'—'}</b><span>Core k</span></div>
+  <div class="kpi"><b>${b?esc(b.cube_phi)+' %':'—'}</b><span>Best cube φ (${b?esc(b.chip):'none'})</span></div>
+  <div class="kpi"><b>${b&&b.k?esc(b.k)+' mD':'—'}</b><span>Simulated k</span></div>
+  <div class="kpi"><b class="${st[1]}">${st[0]}</b><span>Status</span></div>
+  <div class="kpi"><b>${esc(w.mudtype||'—')}</b><span>Mud at depth</span></div>
+  <div class="kpi"><b><span class="dot" style="display:inline-block;background:${classCol(v.photo_class)}"></span> ${esc(v.photo_class)}</b><span>Photo class</span></div>
+ </div>
+ <div id="scanwrap">${scanBar(v)}</div>
+ <div class="next"><h3>Next step (for discussion)</h3><ul>${nx.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+ <div class="tog">${SECS.map(s=>`<button data-s="${s[0]}" class="${on.has(s[0])?'on':''}">${s[1]}</button>`).join('')}<button data-s="__all">All</button><button data-s="__none">None</button></div>
+ <div class="grid">
+ <section class="card" data-s="photo"><h3>Cuttings photo <small>NOROG wet/dry/UV crop</small></h3>${v.id.startsWith('CRC8')?'<p class="mute">Core pieces; see µCT.</p>':`<img class="big" src="img/${v.id}_photo.jpg" data-big="img/${v.id}_photo.jpg" alt="cuttings photo">`}<p style="font-size:13px;margin:6px 0 0">${esc(v.photo_desc)}</p></section>
+ <section class="card" data-s="page"><h3>Vial page <small>photo + µCT + XRF + description</small></h3>${v.page?`<img class="big" loading="lazy" src="page/${v.id}.jpg" data-big="page/${v.id}.jpg" alt="vial page">`:'<p class="mute">No vial page.</p>'}</section>
+ <section class="card wide" data-s="ct"><h3>µCT slices <small>raw XY/XZ/YZ, segmentation, cube location · pick a scan above to filter</small></h3><div class="ctbody">${thumbs(v.ct,'img')}</div></section>
+ <section class="card wide" data-s="vol"><h3>Interactive 3D µCT <small>rotate, zoom, cut; Grains / Pores toggle and pore threshold slider</small></h3><div id="volbox">${volHtml(v)}</div></section>
+ <section class="card wide" data-s="cmp"><h3>Cuttings vs offset data, same formation <small>${esc(fmName(v))}</small></h3>${cmpHtml(v)}</section>
+ <section class="card wide" data-s="d3"><h3>3D renders & rotation videos</h3>${thumbs([...(v.d3||[]),...(v.vid||[])],'img')}</section>
+ <section class="card" data-s="xrf"><h3>XRF</h3>${xrfHtml(v)}</section>
+ <section class="card" data-s="desc"><h3>Wellsite description <small>mud log / EOW report</small></h3>${md?`<p class="mute" style="font-size:12px;margin:0 0 4px">${esc(md.head)}</p><div style="font-size:14px;white-space:pre-wrap">${esc(md.body)}</div>`:'<p class="mute">No wellsite description found yet (34/6-3 S still missing).</p>'}</section>
+ <section class="card" data-s="fm"><h3>Formation & known facts</h3><p><b>${esc(w.fm||'')}</b><br><span class="mute">${esc(w.tops||'')}</span></p><ul>${(w.facts||[]).map(f=>`<li>${esc(f)}</li>`).join('')}</ul><p class="mute" style="font-size:12px">Sources: Sodir FactPages (well and strat pages), Oak/Diskos reports.</p></section>
+ <section class="card" data-s="cem"><h3>Reported cementation</h3><p>${esc(w.cement||'')}</p></section>
+ <section class="card" data-s="mud"><h3>Drilling mud</h3><p>${esc(w.mud||'')}</p></section>
+ <section class="card" data-s="petro"><h3>SEM / thin section / XRD / MICP nearby</h3><ul>${(w.petro||[]).map(f=>`<li>${esc(f)}</li>`).join('')}</ul><p class="mute" style="font-size:12px">Files are on Oak under each well's PETROGRAPHY_ADDED and ROCK_AND_CORE folders.</p>${offFor(v)}</section>
+ <section class="card wide" data-s="logs"><h3>Log responses at depth</h3>${logsHtml(v)}</section>
+ <section class="card wide" data-s="res"><h3>Chip results <small>GeoDict / Python, all runs</small></h3>${resHtml(v)}</section>
+ </div>`;
+ const m=document.getElementById('main'); m.innerHTML=h; applyTog(); m.scrollTop=0; window.scrollTo(0,0);
+ m.querySelectorAll('.tog button').forEach(bt=>bt.onclick=()=>{const s=bt.dataset.s;
+  if(s==='__all')on=new Set(SECS.map(x=>x[0]));else if(s==='__none')on=new Set();else on.has(s)?on.delete(s):on.add(s);
+  m.querySelectorAll('.tog button').forEach(x=>x.classList.toggle('on',on.has(x.dataset.s)));applyTog()});
+}
+function applyTog(){document.querySelectorAll('section.card').forEach(c=>c.classList.toggle('hidden',!on.has(c.dataset.s)))}
+// lightbox
+document.addEventListener('click',e=>{const sb=e.target.closest('[data-scan]');if(sb){const v=D.vials.find(x=>x.id===location.hash.slice(1));if(v)pickScan(v,sb.dataset.scan===''?null:+sb.dataset.scan);return}const f=e.target.closest('[data-big]');const lb=document.getElementById('lb');
+ if(f&&!e.target.closest('#lb')){lb.innerHTML=`<img src="${f.dataset.big}">`;lb.style.display='flex'}else if(e.target.closest('#lb')){lb.style.display='none';lb.innerHTML=''}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const lb=document.getElementById('lb');lb.style.display='none';lb.innerHTML=''}
+ if(document.getElementById('pv').style.display==='none')return;
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){const ids=[...document.querySelectorAll('nav a')].map(a=>a.dataset.v);const i=ids.indexOf(location.hash.slice(1));const j=Math.max(0,Math.min(ids.length-1,i+(e.key==='ArrowDown'?1:-1)));if(j!==i){e.preventDefault();show(ids[j])}}});
+// all results
+function allTable(){
+ const rows=[];for(const v of D.vials)for(const r of v.res||[])rows.push({v,r});
+ const q=document.getElementById('q').value.toLowerCase();
+ const f=rows.filter(({v,r})=>!q||[v.id,v.well,r.chip,r.run,r.conn,r.note,r.advice].join(' ').toLowerCase().includes(q));
+ document.getElementById('tbl').innerHTML='<div style="overflow:auto"><table><tr><th>Vial</th><th>Well</th><th class="n">Depth</th><th>Chip</th><th>Run</th><th class="n">Chip φ</th><th class="n">Cube φ</th><th>Conn.</th><th class="n">k mD</th><th>Crack-free</th><th class="n">Core φ</th><th class="n">Core k</th><th>Note / advice</th></tr>'+
+ f.map(({v,r})=>`<tr data-v="${v.id}" style="cursor:pointer"><td>${v.id}</td><td>${esc(v.wkey)}</td><td class="n">${v.depth}</td><td>${esc(r.chip)}</td><td>${r.run}</td><td class="n">${esc(r.chip_phi)}</td><td class="n"><b>${esc(r.cube_phi)}</b></td><td>${esc(r.conn)}</td><td class="n">${esc(r.k)}</td><td>${esc(r.kfree)}</td><td class="n">${v.core?v.core[0]:''}</td><td class="n">${v.core?v.core[1]:''}</td><td>${esc([r.note,r.advice].filter(Boolean).join(' · '))}</td></tr>`).join('')+'</table></div>';
+ document.querySelectorAll('#tbl tr[data-v]').forEach(t=>t.onclick=()=>{tab('v');show(t.dataset.v)});
+}
+const OFFW={"31/2-5":0,"35/9-8":1,"35/8-6A":1,"35/11-20A":1,"34/7-21":2,"34/7-23S":2,"34/7-25S":2,"34/6-3S":3,"16/1-11":4,"16/1-18":5,"CRC-8":6};
+function link(x){if(!x)return'';if(/^https?:/.test(x))return`<a href="${x}" target="_blank" rel="noopener">open ↗</a>`;if(/\.(jpe?g|png)$/i.test(x))return`<figure data-big="${x}" style="display:inline;cursor:zoom-in"><a>view</a></figure>`;if(/\.pdf$/i.test(x)||x.startsWith('offset/'))return`<a href="${x}" target="_blank">file</a>`;return`<span class="mute">${esc(x)}</span>`}
+const LIBX='',LIBR='';
+const flink=x=>(x[3].includes('/reports/')?LIBR:LIBX)+'#'+encodeURIComponent(x[3].split('/').pop());
+const MB=b=>(b/1048576).toFixed(b<1048576?2:1)+' MB';
+function offFiles(i,q){const F=window.OFFILES||{};let h='';
+ for(const [w,e] of Object.entries(F)){if(e.fm!==i)continue;const wn=w.replace(/_/g,'/').replace('/S',' S').replace('/A',' A').replace(/^(\d+)\/(\d+)\//,'$1/$2-');
+  const g=e.gal.filter(x=>!q||(w+' '+x[2]).toLowerCase().includes(q));
+  const d=[...e.docs.map(x=>[x[1].replace(/_/g,' '),x[2],x[3],x[0],x[4]]),...e.reports.map(x=>['Full report','',x[0].split('/').pop(),x[0],x[1]]),...e.plugs.map(x=>['Core plug φ/k raw','',x[0].split('/').pop(),x[0],x[1]])].filter(x=>!q||(w+' '+x.join(' ')).toLowerCase().includes(q));
+  if(!g.length&&!d.length)continue;
+  h+=`<details open style="margin:10px 0 4px"><summary style="cursor:pointer;font-weight:600">${esc(wn)} · Oak files: ${e.gal.length} micrographs, ${e.docs.length} report extracts, ${e.reports.length} full reports, ${e.plugs.length} plug files</summary>`;
+  if(g.length)h+=`<div class="thumbs othumbs" style="max-height:520px;overflow:auto">${g.map(x=>`<figure data-big="${x[0]}"><img loading="lazy" src="${x[1]}"><figcaption style="font-size:11px">${esc(x[2])}</figcaption></figure>`).join('')}</div>`;
+  if(d.length)h+=`<div style="overflow:auto"><table><tr><th>Type</th><th>Depth</th><th>Contents</th><th>File</th></tr>${d.map(x=>`<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td><td><a href="${flink(x)}" target="_blank" rel="noopener">${/\.pdf$/i.test(x[3])?'PDF ↗':'download'}</a> <span class="mute">${MB(x[4])}</span></td></tr>`).join('')}</table></div>`;
+  h+='</details>'}
+ return h}
+function offTable(hi){
+ const O=window.OFFSET||[];const q=(document.getElementById('oq').value||'').toLowerCase();
+ document.getElementById('otbl').innerHTML=O.map((f,i)=>{const it=f.items.filter(r=>!q||(f.fm+' '+r.join(' ')).toLowerCase().includes(q));if(!it.length)return'';
+  return`<h3 id="off${i}" class="${i===hi?'hl':''}">${esc(f.fm)} <span class="mute" style="font-size:13px;font-weight:normal">· vials ${esc(f.vials)}</span></h3>`+sumHtml(i,false)+
+  (f.gallery?`<div class="thumbs">${f.gallery.map(g=>`<figure data-big="${g[0]}"><img loading="lazy" src="${g[1]||g[0]}"><figcaption>${esc(g[2]||'')}</figcaption></figure>`).join('')}</div>`:'')+
+  `<div style="overflow:auto"><table><tr><th>Source</th><th>Well / area</th><th>Depth</th><th>What it holds</th><th>Link</th></tr>`+
+  it.map(r=>`<tr><td><span class="src">${esc(r[0])}</span></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${link(r[4])}</td></tr>`).join('')+'</table></div>'+offFiles(i,q)}).join('');
+ if(hi!=null){const e=document.getElementById('off'+hi);if(e)e.scrollIntoView()}
+}
+function tab(t,hi){document.getElementById('pv').style.display=t==='v'?'grid':'none';document.getElementById('all').classList.toggle('on',t==='a');document.getElementById('off').classList.toggle('on',t==='o');
+ for(const [b,k] of [['tv','v'],['ta','a'],['to','o']])document.getElementById(b).classList.toggle('on',t===k);if(t==='a')allTable();if(t==='o')offTable(hi)}
+function offFor(v){const i=OFFW[v.wkey];return i==null?'':`<button class="offbtn" onclick="tab('o',${i})" style="font:inherit;font-size:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:3px 10px;border-radius:12px;cursor:pointer">Offset SEM / TS / XRD for this formation →</button>`}
+document.getElementById('tv').onclick=()=>tab('v');document.getElementById('ta').onclick=()=>tab('a');document.getElementById('to').onclick=()=>tab('o');
+document.getElementById('oq').oninput=()=>offTable();
+document.getElementById('q').oninput=allTable;
+buildNav(); {const d0=(D.vials.find(x=>x.id==='V11')||D.vials[0]).id;if(/^#offset/.test(location.hash)){show(d0);tab('o',parseInt(location.hash.slice(7))||null)} else show(D.vials.some(x=>x.id===location.hash.slice(1))?location.hash.slice(1):d0)}
+</script>
+</body>
+</html>

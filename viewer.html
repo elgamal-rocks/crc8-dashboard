@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuttings in 3D</title>
+<meta name="claude:search" content="Interactive 3D micro-CT viewer for drilled-cuttings chips, one vial at a time. Rotate, zoom and fly inside each chip or a full-resolution block, cut it along x, y and z, and switch between grain surfaces and pore space with a threshold slider. A volume renderer like a lab 3D viewer.">
+<style>
+:root{color-scheme:dark;--bg:#120c16;--panel:#1d1424;--ink:#f3eef6;--dim:#b7a9c2;--acc:#ff8fa3;--pore:#4fc3ff;--line:#3a2b45}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Inter",system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 320px;overflow:hidden}
+#stage{position:relative;height:100vh}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#hud{position:absolute;left:16px;top:14px;right:16px;pointer-events:none}
+#hud h1{font-size:28px;line-height:1.1;margin:0 0 4px;font-weight:300}
+#hud p{margin:0;color:var(--dim);font-size:14px}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:17px;color:var(--dim);pointer-events:none}
+#help{position:absolute;left:16px;bottom:12px;color:var(--dim);font-size:13px;pointer-events:none}
+aside{background:var(--panel);border-left:1px solid var(--line);height:100vh;overflow-y:auto;padding:16px}
+h2{font-size:13px;font-weight:600;color:var(--dim);margin:18px 0 8px}
+h2:first-child{margin-top:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button{font:inherit;font-size:14px;color:var(--ink);background:#2a1f33;border:1px solid var(--line);border-radius:8px;padding:9px 8px;min-height:44px;cursor:pointer;text-align:left}
+button[aria-pressed=true]{background:var(--acc);color:#1a0f1f;border-color:var(--acc);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{text-align:center;font-size:13px}
+label{display:grid;grid-template-columns:62px minmax(0,1fr) 48px;align-items:center;gap:8px;font-size:13px;color:var(--dim);min-height:36px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}
+dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--dim);margin:8px 0 0}
+.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:58vh auto;overflow:auto}#stage{height:58vh}aside{height:auto;border-left:0;border-top:1px solid var(--line)}#hud h1{font-size:22px}#help{display:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud"><h1 id="ttl">Cuttings in 3D</h1><p id="sub">µCT at 4 µm voxel</p></div>
+  <div id="load">Loading…</div>
+  <div id="help">Drag to rotate · right-drag or Shift-drag to pan · wheel or pinch to zoom, and keep zooming to go inside · W/S fly forward/back · A/D sideways</div>
+</div>
+<aside>
+  <h2>Sample</h2>
+  <div class="grid" id="samples"></div>
+  <h2>View</h2>
+  <div class="seg" id="scope">
+    <button data-v="chip" aria-pressed="true">Whole chip</button>
+    <button data-v="cube" aria-pressed="false">Full-res block</button>
+    <button id="reset">Reset view</button>
+  </div>
+  <h2>Show</h2>
+  <div class="seg" id="mode">
+    <button data-v="0" aria-pressed="true">Grains</button>
+    <button data-v="1" aria-pressed="false">Pores</button>
+    <button data-v="2" aria-pressed="false">Pores in glass</button>
+  </div>
+  <label>Pore ≤<input id="thr" type="range" min="2" max="254" value="120"><output id="thro">120</output></label>
+  <p class="note">Voxels darker than this are pore. <span id="thrphi"></span></p>
+  <h2>Cut</h2>
+  <label>x from<input id="x0" type="range" min="0" max="100" value="0"><output>0%</output></label>
+  <label>x to<input id="x1" type="range" min="0" max="100" value="100"><output>100%</output></label>
+  <label>y from<input id="y0" type="range" min="0" max="100" value="0"><output>0%</output></label>
+  <label>y to<input id="y1" type="range" min="0" max="100" value="100"><output>100%</output></label>
+  <label>z from<input id="z0" type="range" min="0" max="100" value="0"><output>0%</output></label>
+  <label>z to<input id="z1" type="range" min="0" max="100" value="100"><output>100%</output></label>
+  <p class="note">A cut face shows the raw CT grey, like a slice.</p>
+  <h2>Numbers</h2>
+  <dl id="nums"></dl>
+  <p class="note"><span class="key" style="background:var(--pore)"></span>pore &nbsp; <span class="key" style="background:#cdb994"></span>grain. Pores smaller than a voxel are missed by the threshold, so compare with core porosity on the dashboard.</p>
+</aside>
+<script>
+{
+let CHIPS=[];const VIAL=new URLSearchParams(location.search).get('vial')||'';
+const $=i=>document.getElementById(i);
+const cv=$('c'),gl=cv.getContext('webgl2',{antialias:false});
+const st={chip:null,scope:'chip',mode:0,thr:120,cut:[0,1,0,1,0,1],meta:null,vol:null,dims:null,yaw:0.7,pitch:0.45,dist:2.4,tgt:[0,0,0]};
+const cache={};
+if(!gl){$('load').textContent='This view needs WebGL 2, which this browser does not offer.';}
+
+const VS=`#version 300 es
+in vec2 p;out vec2 ndc;void main(){ndc=p;gl_Position=vec4(p,0.,1.);}`;
+const FS=`#version 300 es
+precision highp float;precision highp sampler3D;
+in vec2 ndc;out vec4 o;
+uniform sampler3D G,P;uniform mat4 inv;uniform vec3 eye,half_,lo,hi,dims;uniform float thr;uniform int mode;
+vec2 box(vec3 ro,vec3 rd,vec3 a,vec3 b){vec3 i=1./rd,t0=(a-ro)*i,t1=(b-ro)*i,mn=min(t0,t1),mx=max(t0,t1);return vec2(max(max(mn.x,mn.y),mn.z),min(min(mx.x,mx.y),mx.z));}
+float g(vec3 t){return texture(G,t).r;}
+float pp(vec3 t){return texture(P,t).r;}
+vec3 grad(vec3 t,int f){vec3 e=1./dims;
+ if(f==0)return vec3(g(t+vec3(e.x,0,0))-g(t-vec3(e.x,0,0)),g(t+vec3(0,e.y,0))-g(t-vec3(0,e.y,0)),g(t+vec3(0,0,e.z))-g(t-vec3(0,0,e.z)));
+ return vec3(pp(t+vec3(e.x,0,0))-pp(t-vec3(e.x,0,0)),pp(t+vec3(0,e.y,0))-pp(t-vec3(0,e.y,0)),pp(t+vec3(0,0,e.z))-pp(t-vec3(0,0,e.z)));}
+vec3 shade(vec3 c,vec3 n,vec3 rd){n=normalize(n+1e-6);if(dot(n,rd)>0.)n=-n;vec3 L=normalize(-rd+vec3(.3,.4,.6));float d=max(dot(n,L),0.),s=pow(max(dot(reflect(-L,n),-rd),0.),24.);return c*(.28+.72*d)+.18*s;}
+void main(){
+ vec4 a=inv*vec4(ndc,1.,1.);vec3 rd=normalize(a.xyz/a.w-eye);
+ vec3 bl=-half_+2.*half_*lo,bh=-half_+2.*half_*hi;
+ vec2 t=box(eye,rd,bl,bh);
+ vec3 bg=vec3(.071,.047,.086);
+ if(t.x>t.y||t.y<0.){o=vec4(bg,1);return;}
+ float stp=length(2.*half_/dims)*.35;
+ float t0=max(t.x,0.)+stp*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*(t.x>0.?1.:0.);
+ vec3 acc=vec3(0);float al=0.;
+ bool first=true;
+ for(int i=0;i<1400;i++){
+  float tt=t0+float(i)*stp;if(tt>t.y)break;
+  vec3 w=eye+rd*tt;vec3 tc=(w+half_)/(2.*half_);
+  float v=g(tc);float q=pp(tc);
+  bool solid=v>thr;
+  if(first){first=false;
+   if(mode==0&&solid){float c=clamp(v*2.2,0.,1.);o=vec4(vec3(c)*vec3(1.,.96,.9),1);return;}
+  }
+  if(mode==0){if(solid){float ta=tt-stp,tb=tt;for(int k=0;k<5;k++){float tm=.5*(ta+tb);if(g((eye+rd*tm+half_)/(2.*half_))>thr)tb=tm;else ta=tm;}tc=(eye+rd*tb+half_)/(2.*half_);v=g(tc);vec3 n=-grad(tc,0);float c=.55+.6*clamp(v-thr,0.,.6);o=vec4(shade(vec3(.80,.72,.58)*c,n,rd),1);return;}}
+  else{
+   if(q>.5){float ta=tt-stp,tb=tt;for(int k=0;k<5;k++){float tm=.5*(ta+tb);if(pp((eye+rd*tm+half_)/(2.*half_))>.5)tb=tm;else ta=tm;}tc=(eye+rd*tb+half_)/(2.*half_);vec3 n=-grad(tc,1);vec3 c=shade(vec3(.31,.76,1.),n,rd);acc+=(1.-al)*c;al=1.;break;}
+   if(mode==2&&v>thr){float aa=.012;acc+=(1.-al)*aa*vec3(.85,.78,.66);al+=(1.-al)*aa;}
+  }
+  if(al>.98)break;
+ }
+ o=vec4(acc+(1.-al)*bg,1);
+}`;
+function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x}
+let prog,U={},texG,texP;
+if(gl){
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
+ for(const n of['G','P','inv','eye','half_','lo','hi','dims','thr','mode'])U[n]=gl.getUniformLocation(prog,n);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ const l=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+ texG=gl.createTexture();texP=gl.createTexture();
+ gl.uniform1i(U.G,0);gl.uniform1i(U.P,1);
+}
+function upTex(tex,unit,data,d){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_3D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+ gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,d[2],d[1],d[0],0,gl.RED,gl.UNSIGNED_BYTE,data);
+ for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_3D,p,gl.LINEAR);
+ for(const p of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);}
+
+async function getBin(url,lab,N){
+ const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);
+ const rd=r.body.getReader();const parts=[];let n=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('load').textContent=lab+' '+(n/1048576).toFixed(1)+' MB';}
+ $('load').textContent=lab+' unpacking…';
+ // the volume is stored losslessly in a PNG, three voxels per pixel (R,G,B)
+ const bm=await createImageBitmap(new Blob(parts,{type:'image/png'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+ const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
+ const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bm,0,0);
+ const px=x.getImageData(0,0,bm.width,bm.height).data,out=new Uint8Array(N);
+ for(let i=0,p=0;i<N;p+=4){out[i++]=px[p];if(i<N)out[i++]=px[p+1];if(i<N)out[i++]=px[p+2]}
+ return out;
+}
+// outside-chip mask grown by 2 voxels, so the chip skin is not drawn as pore
+function outMask(v,d){const[nz,ny,nx]=d,N=v.length;let m=new Uint8Array(N);let any=false;for(let i=0;i<N;i++)if(v[i]===0){m[i]=1;any=true}
+ if(!any)return m;const sxy=nx*ny;
+ for(let it=0;it<2;it++){const m2=m.slice();for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){let i=z*sxy+y*nx;for(let x=0;x<nx;x++,i++){if(m[i])continue;
+  if((x>0&&m[i-1])||(x<nx-1&&m[i+1])||(y>0&&m[i-nx])||(y<ny-1&&m[i+nx])||(z>0&&m[i-sxy])||(z<nz-1&&m[i+sxy]))m2[i]=1}}m=m2}
+ return m}
+function poreTex(){const c=cache[key()];const v=c.vol,m=c.out,N=v.length,t=st.thr;const p=new Uint8Array(N);let np=0,nin=0;
+ for(let i=0;i<N;i++){if(v[i]===0)continue;nin++;if(v[i]<=t){if(!m[i])p[i]=255;np++}}
+ upTex(texP,1,p,c.dims);$('thrphi').textContent='At this threshold '+(100*np/Math.max(nin,1)).toFixed(1)+' % of the '+(st.scope==='chip'?'chip':'block')+' is pore.';draw()}
+const key=()=>st.chip+'_'+st.scope;
+
+async function load(){
+ const k=key();$('load').style.display='grid';
+ try{
+  if(!st.meta)st.meta=await (await fetch('vol/meta.json')).json();
+  const M=st.meta[st.chip];
+  if(!cache[k]){const d=st.scope==='chip'?M.chip_dims_zyx:M.cube_dims_zyx;const v=await getBin('vol/'+st.chip+'_'+st.scope+'.png','Loading '+st.chip.replace('CRC-8_','').replace('_',' m ')+':',d[0]*d[1]*d[2]);
+   cache[k]={vol:v,dims:d,out:outMask(v,d),step:st.scope==='chip'?M.chip_step_um:M.cube_step_um};}
+  const c=cache[k];upTex(texG,0,c.vol,c.dims);
+  // start at the threshold that gives the same porosity as the analysis segmentation
+  const want=(st.scope==='cube'?M.sub_cube_phi_pct:M.chip_phi_pct)/100;let def=st.scope==='cube'&&M.threshold_u8_cube?M.threshold_u8_cube:M.threshold_u8_mid;
+  if(want>0){const h=new Float64Array(256);for(const x of c.vol)h[x]++;const tot=h.reduce((a,b)=>a+b,0)-h[0];let s=0;for(let i=1;i<255;i++){s+=h[i];if(s/tot>=want){def=Math.max(2,i);break}}}
+  if(!st.userThr){st.thr=def;$('thr').value=def;$('thro').value=def}
+  info();poreTex();$('load').style.display='none';
+ }catch(e){$('load').textContent='Could not load '+k+': '+e.message}
+}
+function info(){const M=st.meta[st.chip],c=cache[key()],d=c.dims,mm=d.map(n=>(n*c.step/1000).toFixed(2));
+ $('ttl').textContent=st.chip.replace('_',' ').replace('_',' ');
+ $('sub').textContent=(st.scope==='chip'?'Whole chip, shown at '+c.step.toFixed(0)+' µm per voxel':'Full-resolution block from the chip centre, '+st.meta[st.chip].vox_um.toFixed(1)+' µm voxel')+' · '+mm[2]+' × '+mm[1]+' × '+mm[0]+' mm';
+ const f=(x,s='')=>x==null?'–':(+x).toFixed(1)+s;
+ const rows=[['Chip volume',f(M.chip_volume_mm3,' mm³')],['Chip porosity (threshold)',f(M.chip_phi_pct,' %')],['2 mm cube porosity',f(M.cube_phi_pct,' %')],['Block porosity',f(M.sub_cube_phi_pct,' %')],['Cube pores connect top to bottom',M.cube_percolating?'yes':'no']];
+ $('nums').innerHTML=rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('');}
+
+// camera
+function mat(){const w=cv.clientWidth,h=cv.clientHeight,ar=w/h,f=1/Math.tan(0.45),n=0.002,F=20;
+ const cp=Math.cos(st.pitch),dir=[Math.cos(st.yaw)*cp,Math.sin(st.yaw)*cp,Math.sin(st.pitch)];
+ const eye=st.tgt.map((t,i)=>t+dir[i]*st.dist);
+ const fw=dir.map(x=>-x),up=[0,0,1];
+ let r=[fw[1]*up[2]-fw[2]*up[1],fw[2]*up[0]-fw[0]*up[2],fw[0]*up[1]-fw[1]*up[0]];const rl=Math.hypot(...r);r=r.map(x=>x/rl);
+ const u=[r[1]*fw[2]-r[2]*fw[1],r[2]*fw[0]-r[0]*fw[2],r[0]*fw[1]-r[1]*fw[0]];
+ // inverse view: columns r,u,-fw,eye ; inverse proj
+ const iv=[r[0],r[1],r[2],0,u[0],u[1],u[2],0,-fw[0],-fw[1],-fw[2],0,eye[0],eye[1],eye[2],1];
+ const ip=[ar/f,0,0,0,0,1/f,0,0,0,0,0,(n-F)/(2*F*n),0,0,-1,(F+n)/(2*F*n)];
+ const m=new Float32Array(16);for(let c=0;c<4;c++)for(let rr=0;rr<4;rr++){let s=0;for(let k=0;k<4;k++)s+=iv[k*4+rr]*ip[c*4+k];m[c*4+rr]=s}
+ return{m,eye,fw,r,u}}
+let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(render)}
+function render(){raf=0;if(!gl)return;const c=cache[key()];if(!c)return;
+ const dpr=Math.min(devicePixelRatio||1,1.5),W=Math.round(cv.clientWidth*dpr*st.q),H=Math.round(cv.clientHeight*dpr*st.q);
+ if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}gl.viewport(0,0,W,H);
+ const d=c.dims,ext=[d[2],d[1],d[0]],mx=Math.max(...ext),hf=ext.map(e=>0.5*e/mx);
+ const C=mat();gl.uniformMatrix4fv(U.inv,false,C.m);gl.uniform3fv(U.eye,C.eye);gl.uniform3fv(U.half_,hf);
+ const k=st.cut;gl.uniform3f(U.lo,k[0],k[2],k[4]);gl.uniform3f(U.hi,k[1],k[3],k[5]);gl.uniform3f(U.dims,ext[0],ext[1],ext[2]);
+ gl.uniform1f(U.thr,(st.thr+0.5)/255);gl.uniform1i(U.mode,st.mode);
+ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ if(st.q<1){clearTimeout(st.qt);st.qt=setTimeout(()=>{st.q=1;draw()},180)}}
+st.q=1;const moving=()=>{st.q=0.5;draw()};
+new ResizeObserver(draw).observe(cv);
+
+// input
+const ptr=new Map();let last=null,pan=false,pd=0;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);pan=e.button===2||e.shiftKey;if(ptr.size===2){const p=[...ptr.values()];pd=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}});
+cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const pv=ptr.get(e.pointerId),dx=e.clientX-pv[0],dy=e.clientY-pv[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptr.size===2){const p=[...ptr.values()],nd=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pd)zoom(pd/nd);pd=nd;return}
+ if(pan){const C=mat(),s=st.dist*0.0016+0.0008;for(let i=0;i<3;i++)st.tgt[i]+=-C.r[i]*dx*s+C.u[i]*dy*s}
+ else{st.yaw-=dx*0.008;st.pitch=Math.max(-1.55,Math.min(1.55,st.pitch+dy*0.008))}moving()});
+const up=e=>{ptr.delete(e.pointerId);pd=0};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+// zooming in past a short distance moves the camera forward instead, so it flies into the rock
+function zoom(f){const nd=st.dist*f;if(f<1&&nd<0.05){const C=mat(),mv=Math.max(st.dist-nd,0.01*(1-f)*4);for(let i=0;i<3;i++)st.tgt[i]+=C.fw[i]*mv;st.dist=Math.max(nd,0.03)}else st.dist=Math.min(nd,8);moving()}
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.006))},{passive:false});
+function fly(a,side=0){const C=mat();for(let i=0;i<3;i++)st.tgt[i]+=C.fw[i]*a+C.r[i]*side;moving()}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const s=0.02;
+ if(e.key==='w'||e.key==='W')fly(s);else if(e.key==='s'||e.key==='S')fly(-s);else if(e.key==='a'||e.key==='A')fly(0,-s);else if(e.key==='d'||e.key==='D')fly(0,s);else return;e.preventDefault()});
+function resetView(){st.yaw=0.7;st.pitch=0.45;st.dist=2.4;st.tgt=[0,0,0];draw()}
+
+// controls
+function buildSamples(){$('samples').innerHTML=CHIPS.map(c=>'<button data-c="'+c+'" aria-pressed="'+(c===st.chip)+'">'+c.replace('CRC-8_','').replace(/_/g,' ')+'</button>').join('')}
+$('samples').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.chip=b.dataset.c;st.userThr=false;for(const x of $('samples').children)x.setAttribute('aria-pressed',x===b);load()});
+$('scope').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='reset'){resetView();return}st.scope=b.dataset.v;st.userThr=false;for(const x of $('scope').querySelectorAll('[data-v]'))x.setAttribute('aria-pressed',x===b);resetView();load()});
+$('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.mode=+b.dataset.v;for(const x of $('mode').children)x.setAttribute('aria-pressed',x===b);draw()});
+$('thr').addEventListener('input',e=>{st.thr=+e.target.value;st.userThr=true;$('thro').value=st.thr;draw()});
+$('thr').addEventListener('change',()=>{if(cache[key()])poreTex()});
+['x0','x1','y0','y1','z0','z1'].forEach((id,i)=>$(id).addEventListener('input',e=>{let v=+e.target.value/100;
+ if(i%2===0)v=Math.min(v,st.cut[i+1]-0.01);else v=Math.max(v,st.cut[i-1]+0.01);st.cut[i]=v;e.target.value=Math.round(v*100);e.target.nextElementSibling.value=Math.round(v*100)+'%';draw()}));
+async function init(){try{st.meta=await (await fetch('vol/meta.json')).json()}catch(e){$('load').textContent='No 3D volumes yet.';return}
+ const all=Object.keys(st.meta).sort();const vm=k=>{if(VIAL.startsWith('CRC8'))return k.startsWith('CRC-8')&&(VIAL==='CRC8'||k.includes(VIAL.slice(5)));const m=st.meta[k].vial;if(m)return m===VIAL;const r=k.match(/_V(\d{1,2})_/);return VIAL==='CRC8'?k.startsWith('CRC-8'):(r&&('V'+String(r[1]).padStart(2,'0'))===VIAL)};
+ CHIPS=VIAL?all.filter(vm):all;if(!CHIPS.length){$('load').textContent='No 3D volume exported for '+VIAL+' yet.';return}
+ {const pc=new URLSearchParams(location.search).get('chip');st.chip=(pc&&CHIPS.includes(pc))?pc:CHIPS[CHIPS.length-1];}buildSamples();if(gl)load()}
+init();
+}
+</script>
+</body>
