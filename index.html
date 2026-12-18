@@ -87,7 +87,7 @@ svg text{fill:var(--ink);font-size:11px;font-family:inherit}
 </main></div>
 <div id="off"><main>
  <h2 style="margin:0 0 6px">Offset & analogue formation data</h2>
- <p class="mute">SEM, thin sections, XRD, MICP, CT, point counts and published studies for each formation, from nearby wells and the literature. Use it where a vial has no petrography of its own. PDFs open in two companion pages: <a href="https://claude.ai/artifact/7SEteUqKx5kmjRE9iAT4gE" target="_blank">report extracts &amp; papers ↗</a> and <a href="https://claude.ai/artifact/XQqayjWr16ZUE6j6WE1juC" target="_blank">full core reports ↗</a>. Micrographs open here (click to enlarge).</p>
+ <p class="mute">SEM, thin sections, XRD, MICP, CT, point counts and published studies for each formation, from nearby wells and the literature. Use it where a vial has no petrography of its own. Micrographs open here (click to enlarge).</p>
  <div class="filt"><input id="oq" placeholder="Filter (e.g. SEM, XRD, 35/8-6, calcite)"></div>
  <div id="otbl"></div>
 </main></div>
@@ -109,6 +109,7 @@ const num=x=>{const v=parseFloat(x);return isNaN(v)?null:v};
 function classCol(c){return {sand:"#d4a017",shale:"#5b6270",mixed:"#8d6e63",mud:"#6d4c41",clay:"#7e57c2",lime:"#26a69a","core pieces":"#0b4f8a"}[c]||"#999"}
 function bestRes(v){let b=null;for(const r of v.res||[]){const p=num(r.cube_phi);if(p!=null&&p>0&&(!b||p>num(b.cube_phi)))b=r}return b}
 function status(v){
+ if(v.corr){const p=num(v.corr.phi);return p>=20&&p<=29?["Matches lab plugs","ok"]:p<=32?["Top of lab range","ok"]:["Above lab range","wn"]}
  if(!v.core) return ["—","mute"];
  const b=bestRes(v); if(!b) return ["No usable chip yet","bd"];
  const d=Math.abs(num(b.cube_phi)-v.core[0]);
@@ -244,21 +245,26 @@ function logsHtml(v){
 let SCAN=null;
 function scansOf(v){const seen=new Set(),out=[];for(const r of v.res||[]){const t=scanTag(r.chip)||r.chip;if(seen.has(t+'|'+r.run))continue;seen.add(t+'|'+r.run);out.push(r)}return out}
 function scanBar(v){const rs=scansOf(v);if(!rs.length)return'';
- return `<div class="scanbar"><b style="margin-right:6px">Scans of this sample (${rs.length}):</b><button data-scan="" class="${SCAN===null?'on':''}">All</button>${rs.map((r,i)=>{const t=scanTag(r.chip);const has3=VKEYS.size&&volKey(r.chip);return `<button data-scan="${i}" class="${SCAN===i?'on':''}" title="${esc(r.run)} · ${esc(r.vox)} µm">${esc(String(r.chip).replace(/^\d+_\d+-\d+(_[AS])?_/,'').replace('CRC-8_',''))} <small>${esc(String(r.run).replace(/ \(.*/,''))}${r.vox?' · '+esc(r.vox)+' µm':''}</small>${has3?' <span title="3D volume available">◆</span>':''}</button>`}).join('')}</div>
+ return `<div class="scanbar"><b style="margin-right:6px">Scans of this sample (${rs.length}):</b><button data-scan="" class="${SCAN===null?'on':''}">All</button>${rs.map((r,i)=>{const t=scanTag(r.chip);const has3=VKEYS.size&&volKey(r.chip);return `<button data-scan="${i}" class="${SCAN===i?'on':''}" title="${esc(r.run)} · ${esc(r.vox)} µm">${esc(String(r.chip).replace(/^\d+_\d+-\d+(_[AS])?_/,'').replace('CRC-8_',''))} <small>${esc(String(r.run).replace(/ \((?!fines|piece).*/,''))}${r.vox?' · '+esc(r.vox)+' µm':''}</small>${has3?' <span title="3D volume available">◆</span>':''}</button>`}).join('')}</div>
  ${SCAN!==null&&rs[SCAN]?scanCard(v,rs[SCAN]):''}`}
 function scanCard(v,r){const imgs=(v.ct||[]).concat(v.d3||[]).filter(f=>imgTag(f)===scanTag(r.chip));
- return `<div class="scancard"><b>${esc(r.chip)}</b> · ${esc(r.run)} · voxel ${esc(r.vox||'—')} µm · chip φ <b>${esc(r.chip_phi||'—')} %</b> · cube φ <b>${esc(r.cube_phi||'—')} %</b> (${esc(r.cube_mm||'—')} mm) · connected ${esc(r.conn||'—')}${r.k?` · k <b>${esc(r.k)} mD</b>`:''}${r.note||r.advice?`<br><span class="mute">${esc([r.note,r.advice].filter(Boolean).join(' · '))}</span>`:''}<br><span class="mute">${imgs.length} slice image(s) for this scan · 3D: ${volKey(r.chip)?'available below':'not exported yet'}</span></div>`}
+ return `<div class="scancard"><b>${esc(r.chip)}</b> · ${esc(r.run)} · voxel ${esc(r.vox||'—')} µm · chip φ <b>${esc(r.chip_phi||'—')} %</b> · cube φ <b>${esc(r.cube_phi||'—')} %</b> (${esc(r.cube_mm||'—')} mm)${r.grey_phi?` · <span style="color:#2e7d32">corrected (grey-level) φ <b>${esc(r.grey_phi)} %</b> (${esc(r.grey_rng)})${r.grey_note?', '+esc(r.grey_note):''}</span>`:''} · connected ${esc(r.conn||'—')}${r.k?` · k <b>${esc(r.k)} mD</b>`:''}${r.note||r.advice?`<br><span class="mute">${esc([r.note,r.advice].filter(Boolean).join(' · '))}</span>`:''}<br><span class="mute">${imgs.length} slice image(s) for this scan · 3D: ${volKey(r.chip)?'available below':'not exported yet'}</span></div>`}
 function pickScan(v,i){SCAN=i;const rs=scansOf(v),r=i===null?null:rs[i];
  document.getElementById('scanwrap').innerHTML=scanBar(v);
  const ct=document.querySelector('[data-s=ct] .ctbody');if(ct){const L=r?(v.ct||[]).filter(f=>imgTag(f)===scanTag(r.chip)):v.ct;ct.innerHTML=r&&!L.length?'<p class="mute">No slice images exported for this scan yet. All images for the sample:</p>'+thumbs(v.ct,'img'):thumbs(L,'img')}
  const b=document.getElementById('volbox');if(b)b.innerHTML=volHtml(v,r?r.chip:null);
  document.querySelectorAll('[data-s=res] tr[data-chip]').forEach(tr=>tr.classList.toggle('hlrow',!!r&&tr.dataset.chip===r.chip+'|'+r.run))}
+function corrHtml(v){const c=v.corr;const F=[['crc_grey_fig1_vs_lab.jpg','Grey-level φ per scan vs the lab plug range (grey band); blue = preferred calibration C, 1.21–1.27 × rock mode'],['crc_grey_fig4_powder_pack.jpg','Run 8 powders: grain sizes and compacted clean-pack φ at ~1500 m vs lab and chip grey-level φ'],['crc_grey_fig3_maps.jpg','Mid slices of the 128³ cubes: CT grey (top) and per-voxel porosity (bottom)'],['crc_grey_fig2_sensitivity.jpg','Sensitivity of φ to the assumed grain grey value']];
+ return `<div class="corrbox" style="margin:10px 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid #2e7d32;border-radius:6px;background:#f3f8f3"><h3 style="margin:0 0 4px">Corrected porosity <small>micro-porosity counted from grey level · vs lab plugs ${esc(c.lab)}</small></h3>
+ <p style="margin:4px 0"><b style="color:#2e7d32">${esc(c.phi)} % (${esc(c.rng)})</b>: ${esc(c.basis)}. Powder (fines) pack compacted to 1500 m: <b>${esc(c.pack)} %</b>. ${esc(c.read)}</p>
+ <p class="mute" style="font-size:12.5px;margin:4px 0">Why: at 3–4 µm most pores in this sandstone are smaller than a voxel, so a hard threshold sees only 0.1–16 %. Grey-level φ treats each voxel as partly porous: φ = 1 − mean grey / grain grey, with air = 0 and the grain value taken from resolved grain interiors (1.24 × rock mode, range 1.21–1.27; ±0.03 moves φ about ±2 points). Assumes quartz-like solid; heavy minerals (siderite/pyrite) bias 1509 slightly low. Powder pack: Run 8 grain sizes (D50 ≈ 70 µm, well sorted) with intergranular volume 26–30 % at ~1500 m (Paxton et al. 2002).</p>
+ <div class="thumbs">${F.map(f=>`<figure data-big="img/${f[0]}"><img loading="lazy" src="img/${f[0]}"><figcaption>${esc(f[1])}</figcaption></figure>`).join('')}</div></div>`}
 function resHtml(v){
- const rs=v.res||[];
+ const rs=v.res||[];const GC=rs.some(r=>r.grey_phi);
  let h=v.core?`<p style="margin:0 0 6px">Core plug: <b>${v.core[0]} %</b> / <b>${v.core[1]} mD</b>${v.plugdist?` (nearest plug ${v.plugdist} away)`:''}</p>`:'';
  if(!rs.length) return h+'<p class="mute">No tabulated GeoDict results yet. For V44–V50 the numbers are drawn on the slice images (µCT panel).</p>';
- return h+'<div style="overflow:auto"><table><tr><th>Chip</th><th>Run</th><th class="n">Voxel µm</th><th class="n">Chip φ %</th><th class="n">Cube φ %</th><th class="n">Cube mm</th><th>Conn.</th><th class="n">k mD</th><th>Crack-free</th><th>Note / advice</th></tr>'+
- rs.map(r=>`<tr data-chip="${esc(r.chip+'|'+r.run)}"><td>${esc(r.chip)}</td><td>${r.run}</td><td class="n">${esc(r.vox)}</td><td class="n">${esc(r.chip_phi)}</td><td class="n"><b>${esc(r.cube_phi)}</b></td><td class="n">${esc(r.cube_mm)}</td><td>${esc(r.conn)}</td><td class="n">${esc(r.k)}</td><td>${esc(r.kfree)}</td><td>${esc([r.note,r.advice].filter(Boolean).join(' · '))}</td></tr>`).join('')+'</table></div>';
+ return h+'<div style="overflow:auto"><table><tr><th>Chip</th><th>Run</th><th class="n">Voxel µm</th><th class="n">Chip φ %</th><th class="n">Cube φ %</th>'+(GC?'<th class="n" style="color:#2e7d32">Corrected φ % (grey-level)</th>':'')+'<th class="n">Cube mm</th><th>Conn.</th><th class="n">k mD</th><th>Crack-free</th><th>Note / advice</th></tr>'+
+ rs.map(r=>`<tr data-chip="${esc(r.chip+'|'+r.run)}"><td>${esc(r.chip)}</td><td>${r.run}</td><td class="n">${esc(r.vox)}</td><td class="n">${esc(r.chip_phi)}</td><td class="n"><b>${esc(r.cube_phi)}</b></td>${GC?`<td class="n" style="color:#2e7d32"><b>${esc(r.grey_phi||'')}</b>${r.grey_rng?`<br><small>${esc(r.grey_rng)}</small>`:''}${r.grey_note?`<br><small>${esc(r.grey_note)}</small>`:''}</td>`:''}<td class="n">${esc(r.cube_mm)}</td><td>${esc(r.conn)}</td><td class="n">${esc(r.k)}</td><td>${esc(r.kfree)}</td><td>${esc([r.note,r.advice].filter(Boolean).join(' · '))}</td></tr>`).join('')+'</table></div>';
 }
 function show(id){
  const v=D.vials.find(x=>x.id===id); if(!v) return;
@@ -268,15 +274,16 @@ function show(id){
  const nx=[...(NX[id]?[NX[id]]:[]),...autoNext(v)];
  let h=`<div class="top"><h2>${v.id} · ${esc(w.name||v.well)} · ${v.depth} m</h2><span class="meta">${esc(w.fm||'')}</span></div>
  <div class="kpis">
-  <div class="kpi"><b>${v.core?v.core[0]+' %':'—'}</b><span>Core φ</span></div>
+  ${v.corr?`<div class="kpi"><b>${esc(v.corr.lab)}</b><span>Lab plug φ (10 plugs, 1502–1518 m)</span></div><div class="kpi"><b>${esc(v.corr.labk)}</b><span>Lab plug k</span></div><div class="kpi" style="border-color:#2e7d32"><b style="color:#2e7d32">${esc(v.corr.phi)} %</b><span>Corrected φ, grey-level (${esc(v.corr.rng)})</span></div><div class="kpi"><b>${esc(v.corr.pack)} %</b><span>Powder pack φ at 1500 m</span></div><div class="kpi"><b>${b?esc(b.cube_phi)+' %':'—'}</b><span>Resolved cube φ only (${b?esc(b.chip):'none'})</span></div>`:`  <div class="kpi"><b>${v.core?v.core[0]+' %':'—'}</b><span>Core φ</span></div>
   <div class="kpi"><b>${v.core?v.core[1]+' mD':'—'}</b><span>Core k</span></div>
-  <div class="kpi"><b>${b?esc(b.cube_phi)+' %':'—'}</b><span>Best cube φ (${b?esc(b.chip):'none'})</span></div>
+  <div class="kpi"><b>${b?esc(b.cube_phi)+' %':'—'}</b><span>Best cube φ (${b?esc(b.chip):'none'})</span></div>`}
   <div class="kpi"><b>${b&&b.k?esc(b.k)+' mD':'—'}</b><span>Simulated k</span></div>
   <div class="kpi"><b class="${st[1]}">${st[0]}</b><span>Status</span></div>
   <div class="kpi"><b>${esc(w.mudtype||'—')}</b><span>Mud at depth</span></div>
   <div class="kpi"><b><span class="dot" style="display:inline-block;background:${classCol(v.photo_class)}"></span> ${esc(v.photo_class)}</b><span>Photo class</span></div>
  </div>
  <div id="scanwrap">${scanBar(v)}</div>
+ ${v.corr?corrHtml(v):''}
  <div class="next"><h3>Next step (for discussion)</h3><ul>${nx.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
  <div class="tog">${SECS.map(s=>`<button data-s="${s[0]}" class="${on.has(s[0])?'on':''}">${s[1]}</button>`).join('')}<button data-s="__all">All</button><button data-s="__none">None</button></div>
  <div class="grid">

@@ -177,7 +177,7 @@ async function load(){
  }catch(e){$('load').textContent='Could not load '+k+': '+e.message}
 }
 function info(){const M=st.meta[st.chip],c=cache[key()],d=c.dims,mm=d.map(n=>(n*c.step/1000).toFixed(2));
- $('ttl').textContent=st.chip.replace('_',' ').replace('_',' ');
+ $('ttl').textContent=(st.meta[st.chip]&&st.meta[st.chip].label)?st.meta[st.chip].label:st.chip.replace('_',' ').replace('_',' ');
  $('sub').textContent=(st.scope==='chip'?'Whole chip, shown at '+c.step.toFixed(0)+' µm per voxel':'Full-resolution block from the chip centre, '+st.meta[st.chip].vox_um.toFixed(1)+' µm voxel')+' · '+mm[2]+' × '+mm[1]+' × '+mm[0]+' mm';
  const f=(x,s='')=>x==null?'–':(+x).toFixed(1)+s;
  const rows=[['Chip volume',f(M.chip_volume_mm3,' mm³')],['Chip porosity (threshold)',f(M.chip_phi_pct,' %')],['2 mm cube porosity',f(M.cube_phi_pct,' %')],['Block porosity',f(M.sub_cube_phi_pct,' %')],['Cube pores connect top to bottom',M.cube_percolating?'yes':'no']];
@@ -226,7 +226,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const s=0.02
 function resetView(){st.yaw=0.7;st.pitch=0.45;st.dist=2.4;st.tgt=[0,0,0];draw()}
 
 // controls
-function buildSamples(){$('samples').innerHTML=CHIPS.map(c=>'<button data-c="'+c+'" aria-pressed="'+(c===st.chip)+'">'+c.replace('CRC-8_','').replace(/_/g,' ')+'</button>').join('')}
+function buildSamples(){$('samples').innerHTML=CHIPS.map(c=>'<button data-c="'+c+'" aria-pressed="'+(c===st.chip)+'">'+((st.meta[c]&&st.meta[c].label)||c.replace('CRC-8_','').replace(/_/g,' '))+'</button>').join('')}
 $('samples').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.chip=b.dataset.c;st.userThr=false;for(const x of $('samples').children)x.setAttribute('aria-pressed',x===b);load()});
 $('scope').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='reset'){resetView();return}st.scope=b.dataset.v;st.userThr=false;for(const x of $('scope').querySelectorAll('[data-v]'))x.setAttribute('aria-pressed',x===b);resetView();load()});
 $('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.mode=+b.dataset.v;for(const x of $('mode').children)x.setAttribute('aria-pressed',x===b);draw()});
